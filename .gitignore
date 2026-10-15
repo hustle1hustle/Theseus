@@ -1,0 +1,8 @@
+data/
+map/data.json
+map/data.js
+*.sqlite*
+.env
+.env.*
+.DS_Store
+__pycache__/

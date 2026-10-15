@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Theseus</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,400;1,500&family=Manrope:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* layout: one obsidian field; three views (constellation, atlas, anatomy) under a glass header; detail panel docks right, bottom sheet on phones */
+:root{
+  --bg:#060708; --bg2:#0d1014; --glass:rgba(16,18,22,.74); --line:rgba(210,220,235,.12);
+  --fg:#e9ecf1; --mute:#8c94a1; --dim:#4c535e; --gold:#cfae6a; --silver:#dfe5ee;
+  --c-c:#e9ecf1; --c-p:#6fa8a0; --c-v:#4fc0b0; --c-w:#cfae6a; --c-a:#c9d2df; --c-m:#8f8ae0; --c-t:#d0675f; --c-s:#c77cc9; --c-f:#5fb7d6; --c-x:#d7a04f;
+  --display:"Cormorant Garamond",Georgia,serif; --body:"Manrope",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+  color-scheme:dark;
+}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);overflow:hidden;margin:0}
+button{font-family:inherit}
+.top{position:fixed;left:0;right:0;top:0;z-index:5;padding-top:calc(14px + env(safe-area-inset-top,0px));padding-bottom:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;pointer-events:none}
+.top>*{pointer-events:auto}
+body.scrolly .top{background:linear-gradient(var(--bg) 70%,rgba(6,7,8,0))}
+.brand{display:flex;flex-direction:column;gap:3px;min-width:0;margin-right:6px}
+.brand h1{margin:0;font-family:var(--display);font-style:italic;font-weight:500;font-size:clamp(26px,3vw,36px);line-height:1;background:linear-gradient(180deg,#fff 0%,#c9d0da 45%,#6c7480 52%,#e8ecf2 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand small{font:10.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.seg{display:flex;background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:3px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.seg button{background:none;border:0;color:var(--mute);font:500 12.5px var(--body);padding:7px 12px;border-radius:9px;cursor:pointer}
+.seg button.on{background:rgba(255,255,255,.08);color:var(--fg)}
+.seg button:focus-visible,.btn:focus-visible,.chip:focus-visible{outline:1px solid var(--silver);outline-offset:2px}
+.btn{white-space:nowrap;background:var(--glass);border:1px solid var(--line);color:var(--fg);font:500 12.5px var(--body);padding:8px 12px;border-radius:10px;cursor:pointer;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.btn:hover{border-color:rgba(223,229,238,.35)}
+.btn.on{border-color:var(--gold);color:var(--gold)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#gctl{flex-wrap:nowrap}
+@media (max-width:820px){#gctl{flex-wrap:wrap}}
+.search{position:relative;flex:1 1 200px;max-width:300px}
+.search input{width:100%;box-sizing:border-box;background:var(--glass);border:1px solid var(--line);color:var(--fg);font:500 13px var(--body);padding:9px 12px;border-radius:10px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);outline:none}
+.search input:focus{border-color:rgba(223,229,238,.4)}
+.sugg{position:absolute;left:0;right:0;top:calc(100% + 4px);background:var(--glass);border:1px solid var(--line);border-radius:10px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);max-height:280px;overflow:auto;z-index:6}
+.sugg button{display:flex;gap:8px;align-items:center;width:100%;text-align:left;background:none;border:0;color:var(--fg);font:13px var(--body);padding:7px 12px;cursor:pointer}
+.sugg button:hover,.sugg button:focus{background:rgba(255,255,255,.06);outline:none}
+.sugg i,.dot{width:7px;height:7px;border-radius:50%;display:inline-block;flex:none}
+/* constellation */
+#stage{position:fixed;inset:0}
+#cv{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#cv.drag{cursor:grabbing}
+.sub{position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:calc(96px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:8px;z-index:4;max-width:calc(100% - 32px)}
+.crumbs{font:11px var(--mono);letter-spacing:.06em;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.crumbs button{background:none;border:0;color:var(--fg);font:11px var(--mono);letter-spacing:.06em;cursor:pointer;padding:2px 0;text-transform:uppercase}
+.crumbs button:hover{color:var(--gold)}
+.crumbs span{color:var(--dim)}
+.legend{position:fixed;left:0;bottom:0;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:16px;display:flex;flex-wrap:wrap;gap:6px;max-width:min(820px,100%);box-sizing:border-box;z-index:4}
+.chip{display:inline-flex;align-items:center;gap:6px;font:500 11px var(--mono);letter-spacing:.04em;color:var(--fg);background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:5px 10px;cursor:pointer;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.chip.off{opacity:.33}
+.chip .n{color:var(--mute)}
+.key{font:11px var(--mono);color:var(--mute);display:flex;gap:14px;flex-wrap:wrap;width:100%}
+.panel{position:fixed;top:calc(96px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));width:350px;max-height:calc(100% - 200px);overflow:auto;background:var(--glass);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);padding:18px 18px 16px;box-sizing:border-box;z-index:4}
+.panel h2{margin:4px 0 6px;font-family:var(--display);font-weight:500;font-style:italic;font-size:28px;line-height:1.05;text-wrap:balance}
+.kind{font:500 10.5px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute);display:flex;gap:8px;align-items:center}
+.panel p{margin:6px 0 10px;color:#c5cbd5;font-size:13.5px;line-height:1.5}
+.grp{margin-top:12px}
+.grp h3{margin:0 0 6px;font:500 10.5px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute);display:flex;gap:8px;align-items:center}
+.grp h3 b{display:inline-block;width:14px;height:2px}
+.nb{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;text-align:left;background:none;border:0;border-left:1px solid var(--line);padding:5px 0 5px 10px;color:var(--fg);font:500 13.5px var(--body);cursor:pointer}
+.nb:hover{border-left-color:var(--silver)}
+.nb span{font:12px var(--body);color:var(--mute)}
+.close{position:absolute;top:10px;right:10px;background:none;border:0;color:var(--mute);font-size:18px;cursor:pointer;padding:4px 8px}
+.panel ul{margin:8px 0 0;padding-left:16px;color:#c5cbd5;font-size:13px;line-height:1.55}
+.sw{display:flex;gap:4px;margin:6px 0 2px}
+.sw i{flex:1;height:14px;border-radius:3px;border:1px solid rgba(255,255,255,.08)}
+.works{font-family:var(--display);font-style:italic;font-size:15px;color:#e8d2a0;line-height:1.45}
+.path ol{margin:8px 0 0;padding:0;list-style:none;counter-reset:s}
+.path li{counter-increment:s;display:flex;gap:10px;align-items:flex-start;padding:4px 0}
+.path li:before{content:counter(s);font:11px var(--mono);color:var(--gold);min-width:16px;padding-top:3px}
+.via{font:11.5px var(--body);color:var(--mute);padding-left:10px;margin-top:-2px}
+.hint{font:11px var(--mono);color:var(--gold);margin-top:10px}
+/* scroll views */
+.view{position:fixed;inset:0;overflow:auto;padding-top:calc(118px + env(safe-area-inset-top,0px));padding-bottom:calc(48px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));box-sizing:border-box}
+.wrap{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+.vh h2{margin:4px 0 6px;font-family:var(--display);font-style:italic;font-weight:500;font-size:clamp(34px,5vw,56px);line-height:1;background:linear-gradient(180deg,#fff 0%,#c9d0da 45%,#6c7480 52%,#e8ecf2 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.vh p{margin:0;max-width:64ch;color:#c5cbd5;font-size:14px;line-height:1.55}
+.atlas{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;align-items:start}
+.mapbox{border:1px solid var(--line);border-radius:14px;background:radial-gradient(ellipse at 50% 40%,#10141a,#060708 75%);overflow:hidden;position:relative}
+.wmap{display:block;width:100%;height:auto;touch-action:manipulation}
+.wmap .grat line{stroke:rgba(210,220,235,.07);stroke-width:.2;vector-effect:non-scaling-stroke}
+.wmap .eq{stroke:rgba(207,174,106,.22)!important;stroke-dasharray:3 3}
+.wmap .leg{fill:none;stroke:var(--gold);stroke-width:1;opacity:.55;vector-effect:non-scaling-stroke}
+.wmap .leg.back{stroke-dasharray:4 4;opacity:.35}
+.wmap .cd{cursor:pointer}
+.wmap .cd circle.halo{fill:rgba(223,229,238,.08);stroke:rgba(223,229,238,.25);vector-effect:non-scaling-stroke}
+.wmap .cd circle.core{fill:var(--silver)}
+.wmap .cd.sel circle.halo{stroke:var(--gold);fill:rgba(207,174,106,.12)}
+.wmap .cd:hover circle.core,.wmap .cd:focus circle.core{fill:var(--gold)}
+.wmap .cd:focus{outline:none}
+.wmap text{fill:#d7dce4;font-family:var(--mono)}
+.mapctl{position:absolute;right:10px;top:10px;display:flex;gap:6px}
+.list{display:flex;flex-direction:column;gap:2px;min-width:0}
+.lrow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;background:none;border:0;border-top:1px solid var(--line);padding:9px 2px;color:var(--fg);text-align:left;cursor:pointer;width:100%}
+.lrow:hover .ln{color:var(--gold)}
+.ln{font-family:var(--display);font-style:italic;font-size:21px;line-height:1.1}
+.lm{font:11px var(--mono);color:var(--mute);text-align:right}
+.lbar{grid-column:1/-1;height:2px;background:linear-gradient(90deg,var(--gold),rgba(207,174,106,0));border-radius:2px}
+.vcard{border-top:1px solid var(--line);padding:12px 2px;display:flex;flex-direction:column;gap:6px}
+.vcard .vn{font:600 14px var(--body);color:#8fd6cb}
+.vcard .vm{font:11px var(--mono);color:var(--mute)}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:999px;padding:3px 9px;color:var(--fg);font:12px var(--body);cursor:pointer}
+.tag:hover{border-color:var(--silver)}
+.anat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.card{border:1px solid var(--line);border-radius:14px;background:var(--bg2);padding:18px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.card.wide{grid-column:1/-1}
+.card h3{margin:0;font-family:var(--display);font-style:italic;font-weight:500;font-size:26px}
+.card .cap{font-size:13px;color:#aeb5c0;line-height:1.5;margin:0}
+.band{display:flex;height:64px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+.band i{height:100%;min-width:2px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.pc{display:flex;gap:8px;align-items:center;font:12px var(--mono);color:var(--fg)}
+.pc i{width:16px;height:16px;border-radius:4px;border:1px solid rgba(255,255,255,.12);flex:none}
+.pc span{color:var(--mute)}
+.bars{display:flex;flex-direction:column;gap:6px}
+.bar{display:grid;grid-template-columns:120px 1fr 40px;gap:10px;align-items:center;font:12.5px var(--body)}
+.bar .t{height:8px;border-radius:4px;background:linear-gradient(90deg,#f2f4f8,#7e8794);}
+.bar .t.g{background:linear-gradient(90deg,#e9cf8f,#7a6232)}
+.bar .v{font:11px var(--mono);color:var(--mute);text-align:right;font-variant-numeric:tabular-nums}
+.bar button{background:none;border:0;color:var(--fg);font:12.5px var(--body);text-align:left;cursor:pointer;padding:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar button:hover{color:var(--gold)}
+.eras{display:flex;align-items:flex-end;gap:8px;height:190px;padding-top:10px}
+.era{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end;min-width:0}
+.era i{width:100%;border-radius:4px 4px 0 0;background:linear-gradient(180deg,#f2f4f8,#3a4048)}
+.era b{font:500 9px var(--mono);color:var(--mute);text-align:center;line-height:1.2;min-height:22px}
+.era span{font:11px var(--mono);color:var(--fg);font-variant-numeric:tabular-nums}
+.big{display:flex;gap:28px;flex-wrap:wrap}
+.big div{display:flex;flex-direction:column}
+.big b{font-family:var(--display);font-style:italic;font-weight:500;font-size:44px;line-height:1}
+.big span{font:10.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+@media (max-width:820px){
+  .atlas,.anat{grid-template-columns:1fr}
+  .panel{top:auto;left:0;right:0;bottom:0;width:auto;max-height:42%;border-radius:16px 16px 0 0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+  .legend{display:none}
+  .sub{top:calc(158px + env(safe-area-inset-top,0px))}
+  #mir{display:none}
+  .view{padding-top:calc(176px + env(safe-area-inset-top,0px))}
+  .bar{grid-template-columns:96px 1fr 34px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+
+</head><body>
+<header class="top">
+  <div class="brand"><h1>theseus</h1><small id="sub">a photo gallery, read as a graph</small></div>
+  <div class="seg" role="tablist"><button class="on" data-v="graph" role="tab">Constellation</button><button data-v="atlas" role="tab">Atlas</button><button data-v="anat" role="tab">Anatomy</button></div>
+  <div class="row" id="gctl">
+    <div class="search"><input id="q" type="search" placeholder="Find an artist, a city, a work…" autocomplete="off" aria-label="Search the map"><div class="sugg" id="sugg" hidden></div></div>
+    <button class="btn" id="rnd" type="button">Random path</button>
+    <button class="btn" id="tour" type="button">Tour</button>
+  </div>
+</header>
+
+<div id="vgraph">
+  <div id="stage"><canvas id="cv" aria-label="Taste constellation"></canvas></div>
+  <div class="sub">
+    <div class="row"><div class="seg" id="lens" aria-label="Lens"><button class="on" data-l="all">All</button><button data-l="geo">Geography</button><button data-l="lin">Lineage</button><button data-l="mot">Motifs</button></div><button class="btn on" id="mir" type="button">Mirror</button></div>
+    <div class="crumbs" id="crumbs"></div>
+  </div>
+  <nav class="legend" id="legend" aria-label="Layers"></nav>
+  <aside class="panel" id="panel" aria-live="polite"></aside>
+</div>
+<section class="view" id="vatlas" hidden></section>
+<section class="view" id="vanat" hidden></section>
+
+<script src="data.js"></script>
+<script>
+const DATA = window.TASTE_DATA || {nodes:[],edges:[],stats:{palette:[],types:[["none",1]],animals:[["none",1]],eras:[],rows:0,artists:[["none",1]]}};
+</script>
+<script>
+(()=>{
+const TYPES={c:["Countries","--c-c"],p:["Cities","--c-p"],v:["Venues","--c-v"],a:["Artists and people","--c-a"],w:["Works","--c-w"],m:["Movements","--c-m"],t:["Motifs","--c-t"],s:["Sound","--c-s"],f:["Screen","--c-f"],x:["Objects and fashion","--c-x"]};
+const TYPE1={c:"country",p:"city",v:"venue",a:"artist",w:"work",m:"movement",t:"motif",s:"sound",f:"screen",x:"object"};
+const KINDS={lin:["Lineage: teacher, author, circle","#dfe5ee"],mov:["Movement and group","#8f8ae0"],loc:["Place","#4fc0b0"],cite:["Reference","#cfae6a"],rhy:["Rhyme of motif or technique","#c98b8b"]};
+const SRC={g:"from the gallery",l:"from listening and watching",o:"neighbour outside the archive"};
+const LENS={all:{t:null,k:null},geo:{t:"cpvaw",k:"loc lin"},lin:{t:"amwx",k:"lin mov cite"},mot:{t:"twasfxm",k:"rhy cite lin"}};
+const css=getComputedStyle(document.documentElement);
+const col=t=>css.getPropertyValue(TYPES[t][1]).trim();
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const nodes=DATA.nodes.map((n,i)=>({...n,i,r:2.4+Math.sqrt(n.w)*1.75,x:0,y:0,vx:0,vy:0,adj:[]}));
+const byId=Object.fromEntries(nodes.map(n=>[n.id,n]));
+const edges=DATA.edges.map(([a,b,kind,note])=>({a:byId[a],b:byId[b],kind,note:note||""})).filter(e=>e.a&&e.b);
+edges.forEach(e=>{e.a.adj.push({n:e.b,e});e.b.adj.push({n:e.a,e})});
+const nArt=DATA.stats.rows, nCountries=nodes.filter(n=>n.type==="c").length, nVen=nodes.filter(n=>n.type==="v").length;
+document.getElementById("sub").textContent=`${nArt.toLocaleString("en-US")} artworks · ${nVen} venues · ${nCountries} countries`;
+/* ---------- constellation ---------- */
+const hidden=new Set();let lens="all",scope=null,trail=[];
+function edgeOn(e){const L=LENS[lens];if(L.k&&!L.k.includes(e.kind))return false;return typeOk(e.a)&&typeOk(e.b)&&inScope(e.a)&&inScope(e.b)}
+function typeOk(n){const L=LENS[lens];return !hidden.has(n.type)&&(!L.t||L.t.includes(n.type))}
+function inScope(n){return !scope||scope.has(n)}
+let visSet=new Set();
+function recompute(){visSet=new Set();for(const e of edges)if(edgeOn(e)){visSet.add(e.a);visSet.add(e.b)}if(scope&&scope.root)visSet.add(scope.root)}
+const vis=n=>visSet.has(n);
+const tk=Object.keys(TYPES);
+nodes.forEach(n=>{const k=tk.indexOf(n.type),a=k/tk.length*Math.PI*2;n.x=Math.cos(a)*320+(Math.random()-.5)*220;n.y=Math.sin(a)*320+(Math.random()-.5)*220});
+const REST={loc:44,lin:60,mov:70,cite:84,rhy:104};
+let alpha=1;
+function tick(){
+  const V=nodes.filter(vis),n=V.length,rep=1300*alpha;
+  for(let i=0;i<n;i++){const A=V[i];for(let j=i+1;j<n;j++){const B=V[j];let dx=B.x-A.x,dy=B.y-A.y,d2=dx*dx+dy*dy+.01;if(d2>360000)continue;const d=Math.sqrt(d2);let f=-rep/d2;const min=A.r+B.r+8;if(d<min)f-=(min-d)*.08;dx/=d;dy/=d;A.vx+=dx*f;A.vy+=dy*f;B.vx-=dx*f;B.vy-=dy*f}}
+  for(const e of edges){if(!edgeOn(e))continue;const A=e.a,B=e.b;let dx=B.x-A.x,dy=B.y-A.y,d=Math.hypot(dx,dy)||1;const s=(d-REST[e.kind])/d*.03*alpha*(e.kind==="rhy"?.55:1);A.vx+=dx*s;A.vy+=dy*s;B.vx-=dx*s;B.vy-=dy*s}
+  let cx=0,cy=0;if(scope&&scope.root){cx=scope.root.x;cy=scope.root.y}
+  for(const A of V){A.vx-=(A.x-cx)*.0018*alpha;A.vy-=(A.y-cy)*.0018*alpha;if(A.fixed||(scope&&A===scope.root)){A.vx=A.vy=0;continue}A.vx*=.82;A.vy*=.82;A.x+=A.vx;A.y+=A.vy}
+}
+recompute();for(let i=0;i<520;i++){tick();alpha=Math.max(.06,alpha*.992)}
+const cv=document.getElementById("cv"),ctx=cv.getContext("2d");
+const scene=document.createElement("canvas"),sx=scene.getContext("2d");
+let W=0,H=0,DPR=1,cam={x:0,y:0,k:1},mirror=true,dirty=true;
+const narrow=()=>W<820;
+function resize(){DPR=Math.min(2,window.devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;for(const c of[cv,scene]){c.width=Math.max(1,W*DPR);c.height=Math.max(1,H*DPR)}dirty=true}
+function bounds(list){if(list.length>40){const xs=list.map(n=>n.x).sort((a,b)=>a-b),ys=list.map(n=>n.y).sort((a,b)=>a-b),q=(arr,p)=>arr[Math.floor(p*(arr.length-1))];return[q(xs,.02),q(ys,.02),q(xs,.98),q(ys,.98)]}let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;list.forEach(n=>{x0=Math.min(x0,n.x);y0=Math.min(y0,n.y);x1=Math.max(x1,n.x);y1=Math.max(y1,n.y)});return[x0,y0,x1,y1]}
+function camFor(list){if(!list.length||W<50||H<50)return cam;const [x0,y0,x1,y1]=bounds(list);const top=(document.querySelector(".sub").offsetTop||120)+(narrow()?70:60),bottom=mirror&&!narrow()?H*.22:70,right=narrow()?16:390,left=16;const aw=W-left-right,ah=(narrow()?H-150:H)-top-bottom;
+  const k=Math.min(aw/(x1-x0+90),ah/(y1-y0+90),2.4);if(!(k>0)||!isFinite(k))return cam;return{k,x:left+aw/2-(x0+x1)/2*k,y:top+ah/2-(y0+y1)/2*k}}
+function fly(to,ms=600){const from={...cam},t0=performance.now();if(matchMedia("(prefers-reduced-motion: reduce)").matches){cam=to;dirty=true;return}
+  (function step(t){const u=Math.min(1,(t-t0)/ms),e=u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2;cam={k:from.k+(to.k-from.k)*e,x:from.x+(to.x-from.x)*e,y:from.y+(to.y-from.y)*e};dirty=true;if(u<1)requestAnimationFrame(step)})(t0)}
+function fit(ms){const V=nodes.filter(vis);if(V.length)fly(camFor(V),ms)}
+const toS=(x,y)=>[x*cam.k+cam.x,y*cam.k+cam.y];
+const toW=(x,y)=>[(x-cam.x)/cam.k,(y-cam.y)/cam.k];
+let hover=null,sel=null,path=null,pathFrom=null;
+function focusSet(){const s=new Set();const c=hover||sel;if(c){s.add(c);c.adj.forEach(o=>{if(edgeOn(o.e))s.add(o.n)})}if(path)path.nodes.forEach(n=>s.add(n));return s}
+function draw(){
+  const g=sx;g.setTransform(DPR,0,0,DPR,0,0);
+  const rg=g.createRadialGradient(W*.42,H*.42,0,W*.42,H*.42,Math.max(W,H)*.75);rg.addColorStop(0,"#121620");rg.addColorStop(1,"#060708");g.fillStyle=rg;g.fillRect(0,0,W,H);
+  const F=focusSet(),active=F.size>0,pe=path?new Set(path.edges):null,c0=hover||sel;
+  g.lineCap="round";
+  for(const e of edges){if(!edgeOn(e))continue;const [x1,y1]=toS(e.a.x,e.a.y),[x2,y2]=toS(e.b.x,e.b.y);
+    let a=.11,w=.7,c=KINDS[e.kind][1];
+    if(pe){if(pe.has(e)){a=.95;w=2;c="#cfae6a"}else a=.03}else if(active){if(e.a===c0||e.b===c0){a=.75;w=1.3}else a=.03}
+    g.globalAlpha=a;g.strokeStyle=c;g.lineWidth=w;g.setLineDash(e.kind==="rhy"?[3,4]:[]);g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()}
+  g.setLineDash([]);
+  const V=nodes.filter(vis);
+  for(const n of V){const [x,y]=toS(n.x,n.y);if(!isFinite(x)||!isFinite(y))continue;if(x<-40||y<-40||x>W+40||y>H+40)continue;const r=Math.max(1.6,n.r*Math.sqrt(cam.k));const on=!active||F.has(n);g.globalAlpha=on?1:.14;const c=col(n.type);
+    if(n.src==="o"){g.strokeStyle=c;g.lineWidth=1;g.setLineDash([2,2]);g.beginPath();g.arc(x,y,r,0,7);g.stroke();g.setLineDash([]);continue}
+    const gr=g.createRadialGradient(x-r*.35,y-r*.45,r*.05,x,y,r);gr.addColorStop(0,"#ffffff");gr.addColorStop(.35,c);gr.addColorStop(.8,"#191c21");gr.addColorStop(1,c);
+    g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,7);g.fill();
+    if(n.type==="c"){g.strokeStyle="rgba(233,236,241,.5)";g.lineWidth=1;g.beginPath();g.arc(x,y,r+3,0,7);g.stroke()}
+    const inP=path&&path.nodes.includes(n);
+    if(n===sel||n===hover||inP||(scope&&n===scope.root)){g.strokeStyle=inP||(scope&&n===scope.root)?"#cfae6a":"#ffffff";g.lineWidth=1.2;g.beginPath();g.arc(x,y,r+4.5,0,7);g.stroke()}}
+  g.textBaseline="middle";const boxes=[];const showAll=cam.k>1.35||(scope&&V.length<70);
+  const order=V.slice().sort((a,b)=>((b===sel||b===hover)-(a===sel||a===hover))||((b.type==="c")-(a.type==="c"))||b.w-a.w);
+  for(const n of order){const inF=F.has(n);if(active&&!inF)continue;if(!(inF||showAll||n.w>=13||n.type==="c"))continue;
+    const [x,y]=toS(n.x,n.y);const r=Math.max(1.6,n.r*Math.sqrt(cam.k));const big=n===sel||n===hover;
+    g.font=n.type==="w"?`italic 500 ${big?17:14}px "Cormorant Garamond",Georgia,serif`:"cpvm".includes(n.type)?`500 ${big?11.5:10}px "JetBrains Mono",monospace`:`500 ${big?13:11.5}px Manrope,system-ui,sans-serif`;
+    const t="cpvm".includes(n.type)?n.label.toUpperCase():n.label;const tw=g.measureText(t).width;const bx=[x+r+4,y-8,tw+6,16];
+    if(!big&&boxes.some(o=>bx[0]<o[0]+o[2]&&bx[0]+bx[2]>o[0]&&bx[1]<o[1]+o[3]&&bx[1]+bx[3]>o[1]))continue;boxes.push(bx);
+    g.globalAlpha=1;g.fillStyle="rgba(6,7,8,.72)";g.fillRect(...bx);
+    g.fillStyle=n.src==="o"?"#9aa2ae":n.type==="t"?"#e7a49e":n.type==="w"?"#e8d2a0":n.type==="v"?"#9fe3d8":"#e9ecf1";g.fillText(t,x+r+7,y)}
+  g.globalAlpha=1;
+  ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(scene,0,0);
+  if(mirror&&!narrow()){const hz=Math.round(H*.8),band=H-hz;ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);
+    const fl=ctx.createLinearGradient(0,hz,0,H);fl.addColorStop(0,"rgba(8,9,11,.82)");fl.addColorStop(1,"rgba(4,5,6,.97)");ctx.fillStyle=fl;ctx.fillRect(0,hz,W,band);
+    ctx.globalAlpha=.3;ctx.translate(0,hz*2);ctx.scale(1,-1);ctx.drawImage(scene,0,(hz-band*1.6)*DPR,W*DPR,band*1.6*DPR,0,hz-band,W,band);ctx.restore();
+    ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);const fade=ctx.createLinearGradient(0,hz,0,H);fade.addColorStop(0,"rgba(6,7,8,0)");fade.addColorStop(1,"rgba(6,7,8,1)");ctx.fillStyle=fade;ctx.fillRect(0,hz,W,band);
+    const hl=ctx.createLinearGradient(0,0,W,0);hl.addColorStop(0,"rgba(223,229,238,0)");hl.addColorStop(.5,"rgba(223,229,238,.35)");hl.addColorStop(1,"rgba(223,229,238,0)");ctx.fillStyle=hl;ctx.fillRect(0,hz,W,1);ctx.restore()}
+  dirty=false}
+let view="graph";
+let booted=false;function loop(){if(view==="graph"){if(cv.clientWidth&&(cv.clientWidth!==W||cv.clientHeight!==H)){resize();layoutTop();if(!booted){mirror=!narrow();document.getElementById("mir").classList.toggle("on",mirror);if(!sel&&!path)intro()}if(!booted||!scope){cam=camFor(nodes.filter(vis))}booted=true;dirty=true}if(!W||!isFinite(cam.k)||!(cam.k>0)){if(W)cam=camFor(nodes.filter(vis));if(!isFinite(cam.k)||!(cam.k>0))cam={x:W/2,y:H/2,k:1};requestAnimationFrame(loop);return}
+  try{if(dragNode){alpha=Math.max(alpha,.25);tick();dirty=true}else if(alpha>.05){tick();alpha*=.985;dirty=true}if(dirty)draw()}catch(err){console.warn(err)}}requestAnimationFrame(loop)}
+function hit(px,py){const [x,y]=toW(px,py);let best=null,bd=1e9;for(const n of nodes){if(!vis(n))continue;const d=Math.hypot(n.x-x,n.y-y);const r=Math.max(n.r,9/cam.k);if(d<r&&d<bd){bd=d;best=n}}return best}
+const pts=new Map();let dragNode=null,panStart=null,moved=0,pinch=null,lastTap=0;
+cv.addEventListener("pointerdown",ev=>{stopTour();cv.setPointerCapture(ev.pointerId);pts.set(ev.pointerId,[ev.offsetX,ev.offsetY]);moved=0;
+  if(pts.size===2){const [a,b]=[...pts.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),cx:(a[0]+b[0])/2,cy:(a[1]+b[1])/2,cam:{...cam}};dragNode=null;panStart=null;return}
+  const n=hit(ev.offsetX,ev.offsetY);if(n){dragNode=n;n.fixed=true}else panStart={x:ev.offsetX,y:ev.offsetY,cx:cam.x,cy:cam.y};cv.classList.add("drag")});
+cv.addEventListener("pointermove",ev=>{const p=pts.get(ev.pointerId);
+  if(!p){const n=hit(ev.offsetX,ev.offsetY);if(n!==hover){hover=n;dirty=true;cv.style.cursor=n?"pointer":"grab"}return}
+  moved+=Math.abs(ev.offsetX-p[0])+Math.abs(ev.offsetY-p[1]);pts.set(ev.pointerId,[ev.offsetX,ev.offsetY]);
+  if(pinch&&pts.size===2){const [a,b]=[...pts.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);const k=Math.min(6,Math.max(.2,pinch.cam.k*d/pinch.d));const wx=(pinch.cx-pinch.cam.x)/pinch.cam.k,wy=(pinch.cy-pinch.cam.y)/pinch.cam.k;const cx=(a[0]+b[0])/2,cy=(a[1]+b[1])/2;cam={k,x:cx-wx*k,y:cy-wy*k};dirty=true;return}
+  if(dragNode&&moved>4){const [x,y]=toW(ev.offsetX,ev.offsetY);dragNode.x=x;dragNode.y=y;dirty=true}
+  else if(panStart){cam.x=panStart.cx+ev.offsetX-panStart.x;cam.y=panStart.cy+ev.offsetY-panStart.y;dirty=true}});
+function up(ev){pts.delete(ev.pointerId);cv.classList.remove("drag");if(pts.size<2)pinch=null;
+  if(moved<6&&ev.type==="pointerup"){const n=hit(ev.offsetX,ev.offsetY);const now=performance.now();
+    if(n){if(sel===n&&now-lastTap<380)dive(n);else choose(n,false);lastTap=now}else if(!pts.size){sel=null;path=null;pathFrom=null;intro();dirty=true}}
+  if(dragNode){dragNode.fixed=false;dragNode=null}panStart=null}
+cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
+cv.addEventListener("pointerleave",()=>{if(hover){hover=null;dirty=true}});
+cv.addEventListener("wheel",ev=>{ev.preventDefault();const f=Math.exp(-ev.deltaY*.0015);const k=Math.min(6,Math.max(.2,cam.k*f));const [wx,wy]=toW(ev.offsetX,ev.offsetY);cam={k,x:ev.offsetX-wx*k,y:ev.offsetY-wy*k};dirty=true},{passive:false});
+/* dive */
+function dive(n,quiet){const lim=n.type==="c"||n.type==="p"?110:80;const seen=new Map([[n,0]]);let frontier=[n];
+  for(let d=1;d<=2;d++){const next=[];for(const c of frontier)for(const {n:m,e} of c.adj){if(seen.has(m))continue;const L=LENS[lens];if(L.k&&!L.k.includes(e.kind))continue;if(hidden.has(m.type)||(L.t&&!L.t.includes(m.type)))continue;seen.set(m,d);next.push(m)}frontier=next}
+  let list=[...seen.entries()].sort((a,b)=>a[1]-b[1]||b[0].w-a[0].w).slice(0,lim).map(x=>x[0]);
+  scope=new Set(list);scope.root=n;trail.push(n);
+  list.forEach(m=>{if(m!==n){m.x=n.x+(Math.random()-.5)*160;m.y=n.y+(Math.random()-.5)*160}});
+  recompute();alpha=1;for(let i=0;i<160;i++){tick();alpha*=.985}
+  sel=n;path=null;crumbs();if(!quiet)choose(n,true);fly(camFor(nodes.filter(vis)),700)}
+function surface(i){trail=trail.slice(0,i);if(!trail.length){scope=null}else{const n=trail.pop();dive(n);return}
+  recompute();alpha=.6;crumbs();sel=null;path=null;intro();fit(700)}
+function crumbs(){const C=document.getElementById("crumbs");C.innerHTML=`<button data-i="0">Universe</button>`+trail.map((n,i)=>`<span>›</span><button data-i="${i+1}">${esc(n.label)}</button>`).join("");
+  C.querySelectorAll("button").forEach(b=>b.onclick=()=>{stopTour();const i=+b.dataset.i;if(i===trail.length)return;surface(i)})}
+/* path */
+function bfs(a,b){const prev=new Map([[a,null]]);const q=[a];while(q.length){const c=q.shift();if(c===b)break;for(const {n,e} of c.adj){if(!vis(n)||!edgeOn(e)||prev.has(n))continue;prev.set(n,{p:c,e});q.push(n)}}
+  if(!prev.has(b))return null;const ns=[b],es=[];let c=b;while(prev.get(c)){const {p,e}=prev.get(c);es.unshift(e);ns.unshift(p);c=p}return{nodes:ns,edges:es}}
+function randomPath(){const pool=nodes.filter(n=>vis(n)&&n.src!=="o"&&"awsfx".includes(n.type));
+  for(let t=0;t<300;t++){const a=pool[Math.random()*pool.length|0],b=pool[Math.random()*pool.length|0];if(!a||!b||a===b||a.type===b.type&&Math.random()<.6)continue;const p=bfs(a,b);if(p&&p.nodes.length>=5&&p.nodes.length<=8)return p}return null}
+function showPath(p){path=p;sel=null;hover=null;dirty=true;fly(camFor(p.nodes.length>1?p.nodes:nodes.filter(vis)),650);
+  const P=document.getElementById("panel");const a=p.nodes[0],b=p.nodes[p.nodes.length-1];
+  P.innerHTML=`<button class="close" aria-label="Close">×</button><div class="kind">path · ${p.edges.length} steps</div><h2>${esc(a.label)} → ${esc(b.label)}</h2><div class="path"><ol>${p.nodes.map((n,i)=>`<li><div><button class="nb" data-id="${n.id}">${esc(n.label)}<span>${TYPE1[n.type]}${n.src==="o"?" · outside the archive":""}</span></button>${i<p.edges.length?`<div class="via">${KINDS[p.edges[i].kind][0].split(":")[0].toLowerCase()}${p.edges[i].note?": "+esc(p.edges[i].note):""}</div>`:""}</div></li>`).join("")}</ol></div><button class="btn" id="again" type="button" style="margin-top:12px">Another path</button>`;
+  wire(P);P.querySelector("#again").onclick=()=>{const q=randomPath();if(q)showPath(q)}}
+/* panel */
+const PALHEX={black:"#0b0b0c",grey:"#8a8d92",white:"#f2f2ef",red:"#b3262b",blue:"#2f5aa8",gold:"#c9a24a",green:"#3f7a4a",brown:"#6b4a2f",cream:"#efe4c8",ochre:"#c58b2a",yellow:"#e3c13a",pink:"#e7a1b0",orange:"#e07a2b",beige:"#d8c7a6",silver:"#c0c4ca",bronze:"#8c6a3c",teal:"#2f8a85",flesh:"#e3b49a",amber:"#d9932a",navy:"#1d2c5a","pale blue":"#a9c6e6","sky blue":"#7fb3e6",violet:"#7a5bb5",olive:"#7d7a3a",purple:"#6a2f7a",bone:"#e6dcc5",salmon:"#ee8f78",rust:"#a5482a"};
+const hex=c=>PALHEX[c]||"#555";
+function wire(P){P.querySelectorAll("[data-id]").forEach(b=>b.onclick=()=>{stopTour();choose(byId[b.dataset.id],true)});const c=P.querySelector(".close");if(c)c.onclick=()=>{sel=null;path=null;pathFrom=null;intro();dirty=true}}
+function choose(n,center){if(!n)return;if(pathFrom&&pathFrom!==n){const p=bfs(pathFrom,n);pathFrom=null;if(p){showPath(p);return}}
+  if(!vis(n)){scope=null;trail=[];lens="all";setLens("all");}
+  sel=n;path=null;dirty=true;if(center){const k=Math.max(cam.k,1.3);const cxs=narrow()?W/2:(W-370)/2,cys=narrow()?H*.36:H*.48;fly({k,x:cxs-n.x*k,y:cys-n.y*k},550)}
+  const P=document.getElementById("panel");const groups={};n.adj.filter(o=>vis(o.n)&&edgeOn(o.e)).forEach(o=>(groups[o.e.kind]=groups[o.e.kind]||[]).push(o));
+  const order=["lin","cite","mov","loc","rhy"];
+  let extra="";
+  if(n.type==="v"&&n.palette&&n.palette.length)extra+=`<div class="sw">${n.palette.map(c=>`<i style="background:${hex(c)}" title="${esc(c)}"></i>`).join("")}</div><div class="kind" style="margin-bottom:6px">palette · ${n.palette.map(esc).join(" · ")}</div>`;
+  if(n.works&&n.works.length)extra+=`<div class="works">${n.works.map(esc).join("<br>")}</div>`;
+  P.innerHTML=`<button class="close" aria-label="Close">×</button><div class="kind"><i class="dot" style="background:${col(n.type)}"></i>${TYPE1[n.type]} · ${SRC[n.src]}</div><h2>${esc(n.label)}</h2>${n.note?`<p>${esc(n.note)}</p>`:""}${extra}
+  <div class="row" style="margin-top:12px"><button class="btn" id="dv" type="button">Dive in</button><button class="btn" id="from" type="button">Path from here</button></div><div class="hint" id="fh" hidden>Pick a second node on the map or in search</div>
+  ${order.filter(k=>groups[k]).map(k=>`<div class="grp"><h3><b style="background:${KINDS[k][1]}"></b>${KINDS[k][0]}</h3>${groups[k].sort((a,b)=>b.n.w-a.n.w).slice(0,40).map(o=>`<button class="nb" data-id="${o.n.id}">${esc(o.n.label)}${o.e.note?`<span>${esc(o.e.note)}</span>`:""}</button>`).join("")}</div>`).join("")}`;
+  wire(P);P.querySelector("#dv").onclick=()=>{stopTour();dive(n)};P.querySelector("#from").onclick=()=>{pathFrom=n;P.querySelector("#fh").hidden=false}}
+function intro(){const P=document.getElementById("panel");const g=nodes.filter(n=>n.src==="g").length,o=nodes.filter(n=>n.src==="o").length;
+  if(narrow()){P.innerHTML=`<div class="kind">${nodes.length} nodes · ${edges.length} links</div><p style="margin:6px 0 0">Tap a node for its links, tap again to dive in. Solid lines are facts, dotted lines are rhymes. Hollow nodes sit outside the archive.</p>`;return}
+  P.innerHTML=`<div class="kind">${nodes.length} nodes · ${edges.length} links</div><h2>A palette, not a verdict</h2>
+  <p>${g} nodes come straight from the photo gallery: wall labels, museum visits, works shot again and again. ${o} hollow nodes are neighbours outside the archive that the links run through.</p>
+  <ul><li>Solid lines are art-history facts: teacher and pupil, author, group, place, reference.</li><li>Dotted lines are rhymes: a shared motif or technique.</li><li>Click a node for its links. Click it again, or press Dive in, to fall into its world. The breadcrumb climbs back out.</li><li>Lenses redraw the same archive as geography, lineage, or motifs and sound.</li></ul>`}
+/* legend + lens */
+const L=document.getElementById("legend");
+L.innerHTML=tk.map(t=>`<button class="chip" data-t="${t}" type="button"><i class="dot" style="background:${col(t)}"></i>${TYPES[t][0]} <span class="n">${nodes.filter(n=>n.type===t).length}</span></button>`).join("")+`<div class="key"><span>● in the archive</span><span>◌ outside it</span><span>— fact</span><span>┄ rhyme</span></div>`;
+L.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{const t=c.dataset.t;hidden.has(t)?hidden.delete(t):hidden.add(t);c.classList.toggle("off");recompute();if(sel&&!vis(sel)){sel=null;intro()}path=null;alpha=Math.max(alpha,.4);dirty=true});
+function setLens(l){lens=l;document.querySelectorAll("#lens button").forEach(b=>b.classList.toggle("on",b.dataset.l===l))}
+document.querySelectorAll("#lens button").forEach(b=>b.onclick=()=>{stopTour();setLens(b.dataset.l);const root=scope&&scope.root;const okRoot=root&&(!LENS[lens].t||LENS[lens].t.includes(root.type));if(root&&okRoot){trail.pop();dive(root)}else if(root){trail=[];scope=null;recompute();alpha=.9;crumbs();sel=null;intro();fit(700)}else{recompute();alpha=.9;fit(700)}if(sel&&!vis(sel)){sel=null;intro()}path=null;dirty=true});
+/* search */
+const q=document.getElementById("q"),S=document.getElementById("sugg");
+const norm=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
+q.addEventListener("input",()=>{const v=norm(q.value.trim());if(!v){S.hidden=true;return}
+  const m=nodes.filter(n=>norm(n.label).includes(v)||norm(n.note).includes(v)).sort((a,b)=>(norm(b.label).startsWith(v)-norm(a.label).startsWith(v))||b.w-a.w).slice(0,10);
+  S.innerHTML=m.map(n=>`<button data-id="${n.id}" type="button"><i style="background:${col(n.type)}"></i>${esc(n.label)}<span style="margin-left:auto;font:10px var(--mono);color:var(--mute)">${TYPE1[n.type]}</span></button>`).join("")||`<button type="button" disabled>Nothing found</button>`;S.hidden=false;
+  S.querySelectorAll("button[data-id]").forEach(b=>b.onclick=()=>{stopTour();setView("graph");choose(byId[b.dataset.id],true);S.hidden=true;q.value=""})});
+q.addEventListener("keydown",e=>{if(e.key==="Enter"){const b=S.querySelector("button[data-id]");if(b)b.click()}if(e.key==="Escape"){S.hidden=true;q.blur()}});
+document.addEventListener("pointerdown",e=>{if(!e.target.closest(".search"))S.hidden=true});
+document.getElementById("rnd").onclick=()=>{stopTour();const p=randomPath();if(p)showPath(p)};
+document.getElementById("mir").onclick=e=>{mirror=!mirror;e.currentTarget.classList.toggle("on",mirror);dirty=true};
+/* tour: a scripted fall through the levels, for filming */
+const TOUR=(()=>{const c=nodes.filter(n=>n.type==="c").sort((a,b)=>b.photos-a.photos)[0];if(!c)return["__path","__path"];const ps=nodes.filter(n=>n.type==="p"&&n.country===c.label);const vs=nodes.filter(n=>n.type==="v"&&ps.some(p=>p.label===n.city)).sort((a,b)=>b.w-a.w);const v=vs[0];const ar=v?v.adj.filter(o=>o.n.type==="a").map(o=>o.n).sort((a,b)=>b.w-a.w)[0]:null;const wk=ar?ar.adj.filter(o=>o.n.type==="w"||o.n.type==="m").map(o=>o.n).sort((a,b)=>b.w-a.w)[0]:null;const p=v?ps.find(x=>x.label===v.city):ps[0];return[c,p,v,ar,wk].filter(Boolean).map(n=>n.id).concat(["__up","__path","__path"])})();
+let tourT=null;
+function stopTour(){if(tourT){clearTimeout(tourT);tourT=null;document.getElementById("tour").classList.remove("on")}}
+function runTour(i){if(i>=TOUR.length){stopTour();surface(0);return}const s=TOUR[i];
+  if(s==="__up"){surface(0)}else if(s==="__path"){const p=randomPath();if(p)showPath(p)}else{const n=byId[s];if(n){if(i===0||TOUR[i-1]==="__up")dive(n);else{if(scope&&!scope.has(n)){dive(n)}else dive(n)}}}
+  tourT=setTimeout(()=>runTour(i+1),s==="__path"?4200:3000)}
+document.getElementById("tour").onclick=e=>{if(tourT){stopTour();return}setView("graph");setLens("all");trail=[];scope=null;recompute();e.currentTarget.classList.add("on");runTour(0)};
+/* ---------- views ---------- */
+function setView(v){view=v;document.querySelectorAll(".seg[role=tablist] button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));
+  document.getElementById("vgraph").hidden=v!=="graph";document.getElementById("vatlas").hidden=v!=="atlas";document.getElementById("vanat").hidden=v!=="anat";document.getElementById("gctl").hidden=v!=="graph";layoutTop();
+  document.body.classList.toggle("scrolly",v!=="graph");if(v==="graph"){resize();dirty=true}if(v!=="graph")stopTour();try{history.replaceState(null,"","#"+v)}catch(e){}}
+document.querySelectorAll(".seg[role=tablist] button").forEach(b=>b.onclick=()=>setView(b.dataset.v));
+/* ---------- atlas ---------- */
+const countries=nodes.filter(n=>n.type==="c").sort((a,b)=>b.photos-a.photos);
+const cities=nodes.filter(n=>n.type==="p");
+const venues=nodes.filter(n=>n.type==="v");
+const cityOf=c=>cities.filter(p=>p.country===c.label);
+const venOf=p=>venues.filter(v=>v.city===p.label).sort((a,b)=>b.photos-a.photos);
+const artistsAt=v=>v.adj.filter(o=>o.e.kind==="loc"&&(o.n.type==="a"||o.n.type==="w")).map(o=>o.n).sort((a,b)=>b.w-a.w);
+const LOOP=(()=>{const ps=nodes.filter(n=>n.type==="p");if(!ps.length)return[];const out=[ps.sort((a,b)=>a.lon-b.lon)[0]];const left=new Set(ps.slice(1));while(left.size){const l=out[out.length-1];let best=null,bd=1e9;left.forEach(p=>{const d=Math.hypot(p.lat-l.lat,(p.lon-l.lon)*Math.cos(l.lat*Math.PI/180));if(d<bd){bd=d;best=p}});out.push(best);left.delete(best)}return out.map(p=>p.label)})();
+const X=lon=>lon+180,Y=lat=>80-lat;
+const hav=(a,b)=>{const R=6371,r=Math.PI/180,dl=(b[0]-a[0])*r,dn=(b[1]-a[1])*r;const h=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+const WORLD=(()=>{const ps=nodes.filter(n=>n.type==="p");if(!ps.length)return[0,0,360,170];let x0=Math.min(...ps.map(p=>p.lon+180)),x1=Math.max(...ps.map(p=>p.lon+180)),y0=Math.min(...ps.map(p=>80-p.lat)),y1=Math.max(...ps.map(p=>80-p.lat));let w=Math.max(x1-x0,40)+30,h=w*.5,cx=(x0+x1)/2,cy=(y0+y1)/2;if(y1-y0+20>h){h=y1-y0+20;w=h*2}return[cx-w/2,cy-h/2,w,h]})();let vb=[...WORLD],aSel=null,aCity=null,showLoop=true;
+function cxy(c){const ps=cityOf(c);const la=ps.reduce((s,p)=>s+p.lat,0)/ps.length,lo=ps.reduce((s,p)=>s+p.lon,0)/ps.length;return[X(lo),Y(la)]}
+function buildAtlas(){const A=document.getElementById("vatlas");
+  let km=0;const lp=LOOP.map(n=>cities.find(p=>p.label===n)).filter(Boolean);for(let i=0;i<lp.length;i++){const a=lp[i],b=lp[(i+1)%lp.length];km+=hav([a.lat,a.lon],[b.lat,b.lon])}
+  let grat="";for(let lo=-180;lo<=180;lo+=15)grat+=`<line x1="${X(lo)}" y1="0" x2="${X(lo)}" y2="170"/>`;for(let la=75;la>=-75;la-=15)grat+=`<line x1="0" y1="${Y(la)}" x2="360" y2="${Y(la)}"/>`;
+  let arcs="";for(let i=0;i<lp.length;i++){const a=lp[i],b=lp[(i+1)%lp.length];const [x1,y1]=[X(a.lon),Y(a.lat)],[x2,y2]=[X(b.lon),Y(b.lat)];const mx=(x1+x2)/2,my=(y1+y2)/2-Math.hypot(x2-x1,y2-y1)*.18;arcs+=`<path d="M${x1},${y1} Q${mx},${my} ${x2},${y2}" class="leg${i===lp.length-1?" back":""}"/>`}
+  A.innerHTML=`<div class="wrap"><div class="vh"><div class="kind">atlas · ${countries.length} countries · ${cities.length} cities · ${venues.length} venues</div><h2>Where it hangs</h2>
+  <p>Every place the gallery has art photos from, read off the phone's own location index. Click a country to zoom in, then a city, then a venue. One loop through all of it is about ${(Math.round(km/100)*100).toLocaleString("en-US")} km.</p></div>
+  <div class="atlas"><div class="mapbox"><svg class="wmap" id="wmap" viewBox="${WORLD.join(" ")}" role="img" aria-label="World map of the archive"><g class="grat">${grat}<line x1="0" y1="${Y(0)}" x2="360" y2="${Y(0)}" class="eq"/></g><g id="loop">${arcs}</g><g id="pins"></g></svg>
+  <div class="mapctl"><button class="btn" id="aw" type="button">World</button><button class="btn on" id="al" type="button">Loop</button></div></div>
+  <div class="list" id="alist"></div></div></div>`;
+  document.getElementById("aw").onclick=()=>{aSel=null;aCity=null;atlasZoom(WORLD);atlasList()};
+  document.getElementById("al").onclick=e=>{showLoop=!showLoop;e.currentTarget.classList.toggle("on",showLoop);document.getElementById("loop").style.display=showLoop?"":"none"};
+  atlasPins();atlasList()}
+function atlasPins(){const k=(vb[2])/WORLD[2];const G=document.getElementById("pins");let h="";
+  if(!aSel){countries.forEach(c=>{const [x,y]=cxy(c);const r=(.9+Math.sqrt(c.photos)*.16)*k;h+=`<g class="cd" data-c="${c.id}" tabindex="0" role="button" aria-label="${esc(c.label)}"><circle class="halo" cx="${x}" cy="${y}" r="${r*1.9}"/><circle class="core" cx="${x}" cy="${y}" r="${r*.55}"/><text x="${c.label==="Singapore"||c.label==="Bahrain"?x-r*1.9-.8*k:x+r*1.9+.8*k}" y="${y+(c.label==="Singapore"?3.2*k:c.label==="Bahrain"?-1.6*k:c.label==="Germany"?-.6*k:c.label==="Denmark"?-.8*k:1.1*k)}" font-size="${3*k}" ${c.label==="Singapore"||c.label==="Bahrain"?`text-anchor="end"`:""}>${esc(c.label)}</text></g>`})}
+  else{cityOf(aSel).forEach(p=>{const n=venOf(p).reduce((s,v)=>s+v.photos,0)||2;const r=(.6+Math.sqrt(n)*.14)*k;const x=X(p.lon),y=Y(p.lat);h+=`<g class="cd${aCity===p?" sel":""}" data-p="${p.id}" tabindex="0" role="button" aria-label="${esc(p.label)}"><circle class="halo" cx="${x}" cy="${y}" r="${r*1.9}"/><circle class="core" cx="${x}" cy="${y}" r="${r*.55}"/><text x="${x+r*1.9+.6*k}" y="${y+.8*k}" font-size="${3.2*k}">${esc(p.label)}</text></g>`})}
+  G.innerHTML=h;G.querySelectorAll("[data-c]").forEach(g=>{const go=()=>atlasCountry(byId[g.dataset.c]);g.onclick=go;g.onkeydown=e=>{if(e.key==="Enter")go()}});
+  G.querySelectorAll("[data-p]").forEach(g=>{const go=()=>{aCity=byId[g.dataset.p];atlasPins();atlasList()};g.onclick=go;g.onkeydown=e=>{if(e.key==="Enter")go()}})}
+function atlasZoom(to){const from=[...vb],t0=performance.now(),S=document.getElementById("wmap");const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  (function step(t){const u=reduce?1:Math.min(1,(t-t0)/700),e=u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2;vb=from.map((v,i)=>v+(to[i]-v)*e);S.setAttribute("viewBox",vb.join(" "));atlasPins();if(u<1)requestAnimationFrame(step)})(t0)}
+function atlasCountry(c){aSel=c;aCity=null;const ps=cityOf(c);let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;ps.forEach(p=>{x0=Math.min(x0,X(p.lon));x1=Math.max(x1,X(p.lon));y0=Math.min(y0,Y(p.lat));y1=Math.max(y1,Y(p.lat))});
+  const w=Math.max(x1-x0,22)+12,h=w*WORLD[3]/WORLD[2],cx=(x0+x1)/2,cy=(y0+y1)/2;atlasZoom([cx-w/2,cy-h/2,w,h]);atlasList()}
+function vcard(v){const arts=artistsAt(v).slice(0,10);return `<div class="vcard"><button class="tag" style="align-self:flex-start;font:600 14px var(--body);color:#8fd6cb;border:0;padding:0;background:none" data-g="${v.id}">${esc(v.label)}</button><div class="vm">${v.photos} photos${v.frm?` · ${v.frm===v.to?v.frm:v.frm+" to "+v.to}`:""}${v.types&&v.types.length?" · "+v.types.join(", "):""}</div>${v.palette&&v.palette.length?`<div class="sw">${v.palette.map(c=>`<i style="background:${hex(c)}" title="${esc(c)}"></i>`).join("")}</div>`:""}${arts.length?`<div class="tags">${arts.map(a=>`<button class="tag" data-g="${a.id}" style="${a.type==="w"?"font-family:var(--display);font-style:italic;font-size:14px;color:#e8d2a0":""}">${esc(a.label)}</button>`).join("")}</div>`:""}</div>`}
+function atlasList(){const Lh=document.getElementById("alist");let h="";
+  if(!aSel){const max=countries[0].photos;h=`<div class="kind">countries by art photos</div>`+countries.map(c=>`<button class="lrow" data-c="${c.id}"><span class="ln">${esc(c.label)}</span><span class="lm">${c.photos}${c.frm?" · "+(c.frm===c.to?c.frm:c.frm+"–"+c.to.slice(2)):""}</span><span class="lbar" style="width:${Math.max(3,c.photos/max*100)}%"></span></button>`).join("")}
+  else{const ps=cityOf(aSel);h=`<div class="kind"><button class="tag" id="back" type="button">← World</button> ${esc(aSel.label)} · ${aSel.photos} art photos</div>`;
+    const list=aCity?[aCity]:ps;for(const p of list){const vs=venOf(p);h+=`<div style="margin-top:10px"><div class="ln" style="font-size:26px">${esc(p.label)}</div>${vs.length?vs.map(vcard).join(""):`<div class="vm" style="font:12px var(--mono);color:var(--mute);padding:8px 0">Art photos without a named venue: street, temples, private walls.</div>`}</div>`}
+    if(aCity)h+=`<button class="tag" id="allc" type="button" style="margin-top:10px">All of ${esc(aSel.label)}</button>`}
+  Lh.innerHTML=h;Lh.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>atlasCountry(byId[b.dataset.c]));
+  const bk=Lh.querySelector("#back");if(bk)bk.onclick=()=>{aSel=null;aCity=null;atlasZoom(WORLD);atlasList()};const ac=Lh.querySelector("#allc");if(ac)ac.onclick=()=>{aCity=null;atlasPins();atlasList()};
+  Lh.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{setView("graph");scope=null;trail=[];setLens("all");recompute();const n=byId[b.dataset.g];if(n.type==="v")dive(n);else choose(n,true)})}
+/* ---------- anatomy ---------- */
+function buildAnat(){const S=DATA.stats,A=document.getElementById("vanat");
+  const pal=S.palette.slice(0,22),ptot=pal.reduce((s,p)=>s+p[1],0);const metals=S.palette.filter(p=>["gold","silver","bronze"].includes(p[0])).reduce((s,p)=>s+p[1],0);
+  const amax=S.animals[0][1],emax=Math.max(...S.eras.map(e=>e[1])),tmax=S.types[0][1],armax=S.artists[0][1];
+  const nm=s=>s.replace("_"," ");
+  A.innerHTML=`<div class="wrap"><div class="vh"><div class="kind">anatomy · ${S.rows.toLocaleString("en-US")} artworks read one by one</div><h2>What it is made of</h2><p>Each artwork photo was identified from its wall label or by eye, then tagged with a palette, a medium, a period and what it shows. These are the counts, nothing interpreted.</p></div>
+  <div class="big"><div><b>${S.rows.toLocaleString("en-US")}</b><span>artworks</span></div><div><b>${nodes.filter(n=>n.type==="a"&&n.src==="g").length}</b><span>artists</span></div><div><b>${venues.length}</b><span>venues</span></div><div><b>${countries.length}</b><span>countries</span></div><div><b>${S.eras.filter(e=>e[1]).length}</b><span>eras</span></div></div>
+  <div class="anat">
+  <div class="card wide"><h3>Palette</h3><p class="cap">Top colours across every tagged work, in proportion. ${pal.slice(0,3).map(p=>p[0]).join(", ")} come first; the metals together (gold, silver, bronze) appear ${metals} times.</p>
+   <div class="band">${pal.map(p=>`<i style="flex:${p[1]};background:${hex(p[0])}" title="${esc(p[0])} ${p[1]}"></i>`).join("")}</div>
+   <div class="pgrid">${pal.map(p=>`<div class="pc"><i style="background:${hex(p[0])}"></i>${esc(p[0])} <span>${p[1]}</span></div>`).join("")}</div></div>
+  <div class="card"><h3>Bestiary</h3><p class="cap">Animals named in titles and descriptions.</p>
+   <div class="bars">${S.animals.filter(a=>a[1]>0).map(a=>`<div class="bar"><span>${esc(a[0])}</span><i class="t g" style="width:${a[1]/amax*100}%"></i><span class="v">${a[1]}</span></div>`).join("")}</div></div>
+  <div class="card"><h3>Eras</h3><p class="cap">When the works were made, from deep time to now.</p>
+   <div class="eras">${S.eras.map(e=>`<div class="era"><span>${e[1]}</span><i style="height:${Math.max(2,e[1]/emax*150)}px"></i><b>${esc(e[0].replace(" c.","").replace("deep time","deep time").replace("antiquity","ancient"))}</b></div>`).join("")}</div></div>
+  <div class="card"><h3>Media</h3><p class="cap">What kind of thing was photographed.</p>
+   <div class="bars">${S.types.map(t=>`<div class="bar"><span>${esc(nm(t[0]))}</span><i class="t" style="width:${t[1]/tmax*100}%"></i><span class="v">${t[1]}</span></div>`).join("")}</div></div>
+  <div class="card"><h3>Most photographed</h3><p class="cap">Artists by number of photos. Click one to open it in the constellation.</p>
+   <div class="bars">${S.artists.slice(0,20).map(a=>{const n=nodes.find(x=>x.label===a[0]);return `<div class="bar">${n?`<button data-g="${n.id}" title="${esc(a[0])}">${esc(a[0])}</button>`:`<span>${esc(a[0])}</span>`}<i class="t g" style="width:${a[1]/armax*100}%"></i><span class="v">${a[1]}</span></div>`}).join("")}</div></div>
+  </div></div>`;
+  A.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{setView("graph");scope=null;trail=[];setLens("all");recompute();choose(byId[b.dataset.g],true)})}
+/* boot */
+function layoutTop(){const h=document.querySelector(".top").offsetHeight;document.querySelector(".sub").style.top=h+"px";if(!narrow())document.getElementById("panel").style.top=(h+0)+"px";else document.getElementById("panel").style.top="";document.querySelectorAll(".view").forEach(v=>v.style.paddingTop=(h+16)+"px")}
+window.addEventListener("resize",()=>{layoutTop();if(view==="graph"){resize();fit(0)}});
+layoutTop();resize();if(narrow()){mirror=false;document.getElementById("mir").classList.remove("on")}
+cam=camFor(nodes.filter(vis));intro();crumbs();buildAtlas();buildAnat();
+const h=(location.hash||"").slice(1);if(h==="atlas"||h==="anat")setView(h);
+document.fonts&&document.fonts.ready.then(()=>{dirty=true});
+requestAnimationFrame(loop);
+})();
+</script>
+
+</body></html>
